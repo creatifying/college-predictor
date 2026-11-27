@@ -3,11 +3,19 @@
     "target": "es2022",
     "module": "esnext",
     "moduleResolution": "node",
-    "lib": ["es2022", "webworker"],
+    "lib": [
+      "es2022",
+      "webworker"
+    ],
     "strict": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "types": [
+      "@cloudflare/workers-types"
+    ]
   },
-  "include": ["src/**/*"]
+  "include": [
+    "src/**/*"
+  ]
 }

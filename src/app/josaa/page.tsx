@@ -10,7 +10,7 @@ export default function JosaaPage() {
     <PredictorPage
       type="josaa"
       title="JoSAA Predictor"
-      subtitle="Predict your chances at NITs, IIITs & GFTIs across all 6 counseling rounds"
+      subtitle="Compare historical closing ranks at NITs, IIITs & GFTIs"
     />
   );
 }

@@ -1,360 +1,55 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { GraduationCap, SlidersHorizontal, ListChecks, ShieldCheck, BookOpen, Compass } from "lucide-react";
 
-// Custom Accordion Item Component for FAQs
-function FaqItem({ question, answer }: { question: string; answer: string }) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <div
-      className="cp-card cp-card-hover"
-      style={{
-        padding: "20px",
-        marginBottom: "12px",
-        cursor: "pointer",
-        textAlign: "left",
-        background: isOpen ? "rgba(26, 115, 232, 0.03)" : "var(--color-card-bg)",
-        borderColor: isOpen ? "rgba(26, 115, 232, 0.25)" : "var(--color-border)",
-        transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)"
-      }}
-      onClick={() => setIsOpen(!isOpen)}
-    >
-      <div className="cp-flex cp-items-center cp-justify-between" style={{ display: "flex", gap: "16px", userSelect: "none" }}>
-        <h3 style={{ fontSize: "0.95rem", fontWeight: 700, margin: 0, color: isOpen ? "var(--color-primary)" : "var(--color-foreground)" }}>
-          {question}
-        </h3>
-        <span style={{ fontSize: "1.25rem", fontWeight: 600, color: "var(--color-muted-foreground)", transform: isOpen ? "rotate(45deg)" : "none", transition: "transform 0.2s" }}>
-          ＋
-        </span>
-      </div>
-      <div
-        style={{
-          maxHeight: isOpen ? "500px" : "0px",
-          overflow: "hidden",
-          transition: "max-height 0.3s ease-out, opacity 0.2s",
-          opacity: isOpen ? 1 : 0,
-          marginTop: isOpen ? "12px" : "0px"
-        }}
-      >
-        <p style={{ fontSize: "0.875rem", lineHeight: "1.6", color: "var(--color-secondary-foreground)", margin: 0, fontWeight: 400 }}>
-          {answer}
-        </p>
-      </div>
-    </div>
-  );
-}
-
+const faqs = [
+  ["How should I use these predictions?", "Use historical cutoffs to build a balanced shortlist. High, medium and low are rank-based indicators, not admission probabilities or guarantees. Seat availability, eligibility and cutoffs can change each year."],
+  ["Which rank should I enter?", "Enter your JEE Main CRL rank. For JoSAA reserved seats, also enter your category rank when available. CSAB comparisons use CRL. Check the instructions and eligibility on the official counselling portals."],
+  ["What is the difference between JoSAA and CSAB?", "JoSAA conducts the main seat-allocation process. CSAB special rounds fill remaining seats in participating NITs, IIITs and other GFTIs. This predictor currently matches NITs, IIITs and GFTIs; it does not predict IIT admission."],
+  ["Can I save and export my choices?", "Yes. Star programs to build your choice list, add notes, reorder your preferences and export a text file or print to PDF. Saved choices stay in this browser on this device."],
+  ["Where do rankings and placement figures come from?", "The app includes institutional NIRF reports with source links where available. Coverage and reporting years vary by institute. Median salaries describe reported past cohorts, not a promised future package."],
+];
+const fields = [
+  ["computer-science", "Computer science", "Software, systems & computation"],
+  ["electronics", "Electronics", "Circuits, signals & communication"],
+  ["mechanical", "Mechanical", "Machines, materials & manufacturing"],
+  ["civil", "Civil", "Infrastructure & the built world"],
+  ["chemical", "Chemical", "Processes, energy & materials"],
+];
 export default function HomePage() {
-  // Schema Markup for SEO
-  const jsonLdSchema = {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebSite",
-        "@id": "https://jee.qzz.io/#website",
-        "url": "https://jee.qzz.io",
-        "name": "College Predictor",
-        "description": "Analyze JoSAA & CSAB counseling data, NIRF rankings, and placement statistics to find your best matching IIT, NIT, IIIT, or GFTI.",
-        "publisher": {
-          "@type": "Organization",
-          "name": "College Predictor Team"
-        }
-      },
-      {
-        "@type": "FAQPage",
-        "@id": "https://jee.qzz.io/#faq",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "How accurate are the admission predictions?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Predictions are highly accurate, modeled directly from official JoSAA/CSAB cutoff ranks from 2022 to 2025. It evaluates category cutoff bounds, home state quotas, and female-only seats across multiple counseling rounds to calculate precise admission probabilities."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "What is the difference between JoSAA and CSAB counselors?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "JoSAA coordinates the primary rounds of counseling for IITs, NITs, IIITs, and GFTIs. CSAB handles special rounds conducted afterward to fill vacant seats left in NITs, IIITs, and GFTIs, often allowing students to secure admissions at slightly higher ranks."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Does the predictor support Category ranks?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes, it supports all category seat allocations (General, OBC-NCL, SC, ST, EWS, and PwD) using category rankings for JoSAA rounds and CRL ranks for CSAB rounds, complying with official seat allocation parameters."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "How does the custom preference list builder work?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "You can add any recommended program card to your Wishlist, type remarks/notes, and reorder choices numerically inside the list. Your preference wishlist can then be exported as a Choice Filling text file (.txt) or printed as a clean, high-fidelity PDF report."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Where do the NIRF and Placement salary stats come from?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "We compile ranking timeline histories and placement records directly from official institutional NIRF reports and Career Development reports. Statistics cover B.Tech 4-Year and Dual Degree 5-Year programs, indicating student batch sizes, placement percentages, and median salary packages."
-            }
-          }
-        ]
-      }
-    ]
-  };
-
   return (
-    <div className="cp-w-full relative overflow-hidden">
-      {/* JSON-LD Schema Markup */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdSchema) }}
-      />
-
-      {/* Decorative Orbs for Glassmorphism Background */}
-      <div className="absolute inset-0 bg-grid bg-radial-glow pointer-events-none" />
-      <div className="orb orb-1" />
-      <div className="orb orb-2" />
-      <div className="orb orb-3" />
-
-      {/* Hero Section */}
-      <section className="relative cp-container cp-py-section">
-        <div className="cp-text-center cp-animate-fade-in">
-          {/* Top Badge */}
-          <div className="cp-flex cp-items-center cp-justify-center cp-flex-wrap cp-gap-md cp-mb-lg" style={{ gap: "12px" }}>
-            <div className="cp-badge-counter" style={{ margin: 0, background: "rgba(26, 115, 232, 0.06)", color: "var(--color-primary)", borderColor: "rgba(26, 115, 232, 0.15)", display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px" }}>
-              <div className="cp-flex cp-items-center" style={{ color: "var(--color-primary)", gap: "2px", display: "flex" }}>
-                {[...Array(5)].map((_, i) => (
-                  <svg key={i} width="12" height="12" fill="currentColor" viewBox="0 0 24 24" style={{ display: "block" }}>
-                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                  </svg>
-                ))}
-              </div>
-              <span style={{ fontWeight: 600, fontSize: "0.75rem", textTransform: "none", letterSpacing: "normal" }}>Loved by 10,000+ JEE Aspirants</span>
-            </div>
-          </div>
-
-          <h1 className="cp-hero-title" style={{ color: "var(--color-foreground)", background: "none", WebkitTextFillColor: "initial", lineHeight: "1.15" }}>
-            The <span style={{ color: "var(--color-primary)" }}>Perfect</span> College for Your <span style={{ color: "var(--color-primary)" }}>JEE</span> Rank
-          </h1>
-
-          <p className="cp-subtitle cp-mb-xl" style={{ maxWidth: "720px", margin: "0 auto 40px auto" }}>
-            Predict your admission chances at <strong>IITs, NITs, IIITs, and GFTIs</strong> with detailed <strong>NIRF Ranking timelines</strong> and verified <strong>Placement Packages / Median Salaries</strong>. 100% Free tool with complete verified stats for all 128 institutes.
-          </p>
-
-          {/* Core Predictor CTAs */}
-          <div className="cp-grid cp-grid-2" style={{ maxWidth: "840px", margin: "0 auto" }}>
-            {/* JoSAA Card */}
-            <Link href="/josaa" className="cp-card cp-card-hover cp-card-interactive cp-text-left" style={{ padding: "32px", display: "block" }}>
-              <div className="cp-flex cp-items-center cp-gap-md cp-mb-sm">
-                <div className="cp-logo-icon">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-                    <path d="M6 12v5c3 3 9 3 12 0v-5" />
-                  </svg>
-                </div>
-                <div>
-                  <h2 className="cp-card-title" style={{ fontSize: "1.15rem" }}>JoSAA Counseling</h2>
-                  <p className="cp-label" style={{ margin: 0, fontSize: "0.6875rem" }}>IITs, NITs, IIITs & GFTIs</p>
-                </div>
-              </div>
-              <p className="cp-label" style={{ textTransform: "none", fontWeight: "normal", margin: "12px 0 24px 0", fontSize: "0.875rem", lineHeight: "1.6" }}>
-                Find matching programs and branches across all counseling cycles with Category Rank, Gender, and state quota optimizations.
-              </p>
-              <div className="cp-flex cp-items-center cp-gap-sm" style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary)" }}>
-                Start JoSAA Predictor
-                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                </svg>
-              </div>
-            </Link>
-
-            {/* CSAB Card */}
-            <Link href="/csab" className="cp-card cp-card-hover cp-card-interactive cp-text-left" style={{ padding: "32px", display: "block" }}>
-              <div className="cp-flex cp-items-center cp-gap-md cp-mb-sm">
-                <div className="cp-logo-icon" style={{ color: "var(--color-accent)", background: "rgba(88, 86, 214, 0.06)", borderColor: "rgba(88, 86, 214, 0.15)" }}>
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-                    <path d="M8 21h8" />
-                    <path d="M12 17v4" />
-                  </svg>
-                </div>
-                <div>
-                  <h2 className="cp-card-title" style={{ fontSize: "1.15rem" }}>CSAB Special Rounds</h2>
-                  <p className="cp-label" style={{ margin: 0, fontSize: "0.6875rem" }}>NITs, IIITs & GFTIs</p>
-                </div>
-              </div>
-              <p className="cp-label" style={{ textTransform: "none", fontWeight: "normal", margin: "12px 0 24px 0", fontSize: "0.875rem", lineHeight: "1.6" }}>
-                Access vacant seats analysis and cutoff trends in CSAB Special Rounds utilizing CRL ranks for all reservation categories.
-              </p>
-              <div className="cp-flex cp-items-center cp-gap-sm" style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-accent)" }}>
-                Start CSAB Predictor
-                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                </svg>
-              </div>
-            </Link>
-          </div>
-
-          {/* Council Badges */}
-          <div className="cp-flex cp-items-center cp-justify-center cp-flex-col cp-gap-sm cp-mt-xl cp-animate-fade-in" style={{ animationDelay: "0.2s", gap: "10px", marginTop: "40px", display: "flex", flexDirection: "column", alignItems: "center" }}>
-            <span className="cp-label" style={{ fontSize: "0.7rem", letterSpacing: "0.08em", color: "var(--color-muted-foreground)", fontWeight: 700 }}>
-              BASED ON OFFICIAL COUNSELING DATA
-            </span>
-            <div className="cp-flex cp-items-center cp-justify-center cp-gap-xl" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "24px" }}>
-              <div className="cp-flex cp-items-center cp-gap-xs" style={{ display: "flex", alignItems: "center", gap: "8px", background: "var(--color-card-bg)", border: "1px solid var(--color-border)", padding: "6px 12px", borderRadius: "8px", boxShadow: "var(--box-shadow-sm)" }}>
-                <img src="/logo-josaa.png" alt="JoSAA counseling official" style={{ height: "20px", width: "auto", objectFit: "contain" }} />
-                <span style={{ fontSize: "0.8125rem", fontWeight: 700, color: "#1e3a8a" }}>JoSAA</span>
-              </div>
-              <div className="cp-flex cp-items-center cp-gap-xs" style={{ display: "flex", alignItems: "center", gap: "8px", background: "var(--color-card-bg)", border: "1px solid var(--color-border)", padding: "6px 12px", borderRadius: "8px", boxShadow: "var(--box-shadow-sm)" }}>
-                <img src="/logo-csab.png" alt="CSAB counseling official" style={{ height: "20px", width: "auto", objectFit: "contain" }} />
-                <span style={{ fontSize: "0.8125rem", fontWeight: 700, color: "#1e3a8a" }}>CSAB</span>
-              </div>
-            </div>
-          </div>
+    <div className="home">
+      <section className="home-hero cp-container">
+        <div className="hero-copy">
+          <span className="eyebrow"><span className="eyebrow-line" /> A clearer path after JEE</span>
+          <h1>Your rank.<br />Your possibilities.<br /><em>Your next chapter.</em></h1>
+          <p>Find the colleges and branches within reach. Explore historical cutoffs, compare your options, and build a choice list that feels right for you.</p>
+          <div className="hero-actions"><Link className="action-primary" href="/josaa">Find my colleges</Link><a className="action-secondary" href="#how-it-works">How it works</a></div>
+          <div className="hero-note"><ShieldCheck size={18} /> Free to explore. Grounded in historical cutoffs.</div>
+        </div>
+        <div className="hero-visual">
+          <Image src="/images/campus-horizon.webp" alt="Illustrative engineering campus with tree-lined paths and academic buildings" width={960} height={1024} priority sizes="(max-width: 760px) 100vw, 48vw" />
+          <div className="hero-image-label">A little perspective for a big decision.</div>
+          <div className="hero-float"><span className="float-icon"><GraduationCap size={27} /></span><div><strong>More than a closing rank.</strong><span>Find a place to grow.</span></div></div>
         </div>
       </section>
-
-      {/* 100% Placement Data Coverage Marketing Banner */}
-      <section className="cp-container cp-mb-xl cp-animate-fade-in" style={{ animationDelay: "0.3s", marginBottom: "40px" }}>
-        <div style={{
-          background: "linear-gradient(135deg, rgba(26, 115, 232, 0.06) 0%, rgba(122, 79, 240, 0.06) 100%)",
-          border: "1px solid rgba(26, 115, 232, 0.15)",
-          borderRadius: "16px",
-          padding: "24px 32px",
-          display: "flex",
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "20px",
-          boxShadow: "0 8px 32px rgba(26, 115, 232, 0.02)",
-          backdropFilter: "blur(12px)",
-          WebkitBackdropFilter: "blur(12px)",
-        }}>
-          <div style={{ flex: "1 1 500px", textAlign: "left" }}>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "rgba(52, 168, 83, 0.1)", color: "#137333", border: "1px solid rgba(52, 168, 83, 0.15)", borderRadius: "20px", padding: "4px 12px", fontSize: "0.75rem", fontWeight: 700, marginBottom: "12px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              100% Placement Verified
-            </div>
-            <h3 style={{ fontSize: "1.25rem", fontWeight: 800, margin: "0 0 8px 0", color: "var(--color-foreground)" }}>
-              Complete Placement Stats for All 128 Colleges
-            </h3>
-            <p style={{ fontSize: "0.875rem", color: "var(--color-secondary-foreground)", margin: 0, lineHeight: "1.6" }}>
-              Every single IIT, NIT, IIIT, and GFTI in our database includes verified salary trends, student placement percentages, and graduation counts. Make informed decisions based on real career outcomes.
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
-            <div style={{ background: "rgba(255, 255, 255, 0.8)", border: "1px solid var(--color-border)", padding: "12px 20px", borderRadius: "12px", textAlign: "center", minWidth: "125px" }}>
-              <div style={{ fontSize: "1.5rem", fontWeight: 850, color: "var(--color-primary)" }}>100%</div>
-              <div style={{ fontSize: "0.6875rem", color: "var(--color-muted-foreground)", fontWeight: 700, marginTop: "2px" }}>Placement Stats</div>
-            </div>
-            <div style={{ background: "rgba(255, 255, 255, 0.8)", border: "1px solid var(--color-border)", padding: "12px 20px", borderRadius: "12px", textAlign: "center", minWidth: "125px" }}>
-              <div style={{ fontSize: "1.5rem", fontWeight: 850, color: "var(--color-primary)" }}>2022-25</div>
-              <div style={{ fontSize: "0.6875rem", color: "var(--color-muted-foreground)", fontWeight: 700, marginTop: "2px" }}>NIRF Submissions</div>
-            </div>
-          </div>
-        </div>
+      <div className="trust-strip"><div className="cp-container"><span>Built for your choice-filling journey</span><span><GraduationCap size={19} /> NITs · IIITs · GFTIs</span><span><SlidersHorizontal size={18} /> Rank & quota filters</span><span><ListChecks size={19} /> Your own preference list</span></div></div>
+      <section className="home-section cp-container" id="predictors">
+        <div className="section-heading"><div><span className="eyebrow">Start with your counselling route</span><h2>Two routes. More possibilities.</h2></div><p>Choose the process you’re planning for.<br />We’ll help you explore the options.</p></div>
+        <div className="route-grid">{[
+          {route:"josaa", image:"josaa-campus", tag:"Main counselling", title:"JoSAA Predictor", text:"Explore matching NIT, IIIT and GFTI programs using your rank, category, gender and home-state quota.", detail:"CRL + optional category rank", button:"Explore JoSAA"},
+          {route:"csab", image:"csab-campus", tag:"Special rounds", title:"CSAB Predictor", text:"Discover options in special-round cutoff data, with home-state and other-state comparisons.", detail:"CRL rank across categories", button:"Explore CSAB"},
+        ].map(x=><article className="route-card" key={x.route}><div className="route-image"><Image src={`/images/${x.image}.webp`} alt={`Illustrative campus for the ${x.route.toUpperCase()} counselling route`} width={720} height={420} sizes="(max-width: 760px) 100vw, 50vw" /><span>{x.tag}</span></div><div className="route-content"><span className="route-detail">{x.detail}</span><h3>{x.title}</h3><p>{x.text}</p><Link className={x.route==="josaa"?"action-primary":"action-secondary"} href={`/${x.route}`}>{x.button}</Link></div></article>)}</div>
+        <p className="section-footnote">Historical comparisons guide your shortlist. They don’t guarantee a seat. Always check official eligibility and allocation rules.</p>
       </section>
-
-
-      {/* Premium Counseling Tools Section */}
-      <section className="cp-py-section relative cp-container" style={{ borderTop: "1px solid var(--color-border)" }}>
-        <h2 className="cp-section-title cp-text-center cp-mb-xl">Advanced Features for Smart Counseling</h2>
-        <div className="cp-grid cp-grid-2" style={{ maxWidth: "960px", margin: "0 auto" }}>
-          
-          <div className="cp-card cp-card-hover cp-text-left" style={{ padding: "28px" }}>
-            <div className="cp-flex cp-items-center cp-gap-md cp-mb-sm">
-              <div className="cp-logo-icon" style={{ background: "rgba(52, 168, 83, 0.06)", color: "#137333", borderColor: "rgba(52, 168, 83, 0.15)" }}>
-                <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
-              </div>
-              <h3 className="cp-card-title" style={{ margin: 0, fontSize: "1rem" }}>Custom Preference Wishlists</h3>
-            </div>
-            <p className="cp-label" style={{ textTransform: "none", fontWeight: "normal", fontSize: "0.875rem", lineHeight: "1.5", margin: "8px 0 0 0" }}>
-              Add recommended branches to your personal wishlist with a single click. Keep track of potential admissions and filter by institute types or state categories.
-            </p>
-          </div>
-
-          <div className="cp-card cp-card-hover cp-text-left" style={{ padding: "28px" }}>
-            <div className="cp-flex cp-items-center cp-gap-md cp-mb-sm">
-              <div className="cp-logo-icon" style={{ background: "rgba(249, 171, 0, 0.06)", color: "#b06000", borderColor: "rgba(249, 171, 0, 0.15)" }}>
-                <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </div>
-              <h3 className="cp-card-title" style={{ margin: 0, fontSize: "1rem" }}>Interactive Remarks & Notes</h3>
-            </div>
-            <p className="cp-label" style={{ textTransform: "none", fontWeight: "normal", fontSize: "0.875rem", lineHeight: "1.5", margin: "8px 0 0 0" }}>
-              Annotate wishlisted choices with custom remarks (e.g., &quot;High fees&quot;, &quot;Excellent campus&quot;). Notes are saved locally and included in your export downloads.
-            </p>
-          </div>
-
-          <div className="cp-card cp-card-hover cp-text-left" style={{ padding: "28px" }}>
-            <div className="cp-flex cp-items-center cp-gap-md cp-mb-sm">
-              <div className="cp-logo-icon" style={{ background: "rgba(66, 133, 244, 0.06)", color: "#1a73e8", borderColor: "rgba(66, 133, 244, 0.15)" }}>
-                <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                </svg>
-              </div>
-              <h3 className="cp-card-title" style={{ margin: 0, fontSize: "1rem" }}>Direct Numeric Reordering</h3>
-            </div>
-            <p className="cp-label" style={{ textTransform: "none", fontWeight: "normal", fontSize: "0.875rem", lineHeight: "1.5", margin: "8px 0 0 0" }}>
-              Quickly rearrange choices by typing your preferred position number inside the wishlist. The builder handles index shifting dynamically to compile a perfect filling list.
-            </p>
-          </div>
-
-          <div className="cp-card cp-card-hover cp-text-left" style={{ padding: "28px" }}>
-            <div className="cp-flex cp-items-center cp-gap-md cp-mb-sm">
-              <div className="cp-logo-icon" style={{ background: "rgba(217, 48, 37, 0.06)", color: "#d93025", borderColor: "rgba(217, 48, 37, 0.15)" }}>
-                <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-              <h3 className="cp-card-title" style={{ margin: 0, fontSize: "1rem" }}>PDF & Text Exporters</h3>
-            </div>
-            <p className="cp-label" style={{ textTransform: "none", fontWeight: "normal", fontSize: "0.875rem", lineHeight: "1.5", margin: "8px 0 0 0" }}>
-              Download choice filling sheets in `.txt` format matching JoSAA console layout, or save polished PDF reports detailing predicted outcomes.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQs Section */}
-      <section className="cp-py-section relative cp-container" style={{ borderTop: "1px solid var(--color-border)" }}>
-        <h2 className="cp-section-title cp-text-center cp-mb-xl">Frequently Asked Questions</h2>
-        <div style={{ maxWidth: "780px", margin: "0 auto" }}>
-          <FaqItem
-            question="How accurate are the admission predictions?"
-            answer="All calculations are based strictly on official cutoff ranks released by JoSAA and CSAB from 2022 to 2025. By analyzing home state quotas, gender seats (neutral vs. female-only), and categories, the engine calculates a precise probability level (High, Medium, Low) for matching your JEE rank."
-          />
-          <FaqItem
-            question="What is the difference between JoSAA and CSAB counseling?"
-            answer="JoSAA (Joint Seat Allocation Authority) conducts the primary 5 or 6 rounds of seat allocation for all IITs, NITs, IIITs, and GFTIs. CSAB (Central Seat Allocation Board) conducts subsequent Special Rounds to allocate leftover vacant seats in NITs, IIITs, and GFTIs (excluding IITs). Cutoffs in CSAB rounds are often significantly relaxed."
-          />
-          <FaqItem
-            question="Does the predictor support Category ranks?"
-            answer="Yes. The JoSAA predictor accepts category ranks (General, OBC-NCL, SC, ST, EWS) because JoSAA allocates seats based on your specific category rank. The CSAB predictor uses CRL (Common Rank List) rank, as CSAB rounds evaluate candidates using CRL ranks while applying category allocations."
-          />
-          <FaqItem
-            question="How does the custom preference list builder work?"
-            answer="As you evaluate options, click 'View NIRF & Placements' or check the closing rank cutoff charts. Bookmark preferred branches to add them to your Wishlist. In the Wishlist panel, you can type notes and directly enter list numbers to reorder branches, compiling a verified reference list for final choice entry."
-          />
-          <FaqItem
-            question="Where do the NIRF and Placement salary stats come from?"
-            answer="The data is compiled directly from institutional NIRF submissions and official placement brochures. We focus on B.Tech 4-Year and Integrated Dual Degree 5-Year placements to supply metrics like total eligible students, placed counts, placement rates, and median package salaries."
-          />
-        </div>
-      </section>
+      <section className="how-section" id="how-it-works"><div className="cp-container home-section"><div className="section-heading"><div><span className="eyebrow">Less guesswork, more direction</span><h2>From rank to a real shortlist.</h2></div></div><div className="how-grid">{[
+        [Compass,"Tell us where you stand","Enter your rank and eligibility details to see relevant historical matches."],
+        [SlidersHorizontal,"Find what matters to you","Narrow by branch, institute, location, cutoff, NIRF rank or available placement data."],
+        [ListChecks,"Make the list your own","Save programs, add notes and arrange your preferences. Export when you’re ready."],
+      ].map(([Icon,title,text])=><article key={String(title)}><span className="how-icon">{typeof Icon!=="string" && <Icon size={25}/>}</span><h3>{String(title)}</h3><p>{String(text)}</p></article>)}</div></div></section>
+      <section className="home-section cp-container"><div className="section-heading"><div><span className="eyebrow">Explore what you could build</span><h2>A branch is a beginning.</h2></div><p>Look beyond the label. Compare programs<br />with your interests and long-term plans.</p></div><div className="field-grid">{fields.map(([image,title,text])=><Link href="/josaa" className="field-card" key={image}><Image src={`/images/${image}.webp`} alt={text} width={420} height={420} sizes="(max-width: 600px) 70vw, (max-width: 1000px) 33vw, 20vw"/><h3>{title}</h3><p>{text}</p><span>Explore programs</span></Link>)}</div><p className="section-footnote">Images are AI-generated illustrations of campus life and fields of study, not photographs of specific institutes.</p></section>
+      <section className="planning-section cp-container"><div className="planning-images"><Image src="/images/research-library.webp" alt="Illustrative university library with bright study spaces" width={560} height={640} sizes="(max-width: 760px) 50vw, 25vw"/><Image src="/images/student-future.webp" alt="Illustrative group of students walking along a campus path" width={560} height={640} sizes="(max-width: 760px) 50vw, 25vw"/></div><div className="planning-copy"><BookOpen size={29}/><span className="eyebrow">A decision with many dimensions</span><h2>Choose a future.<br />Not just a number.</h2><p>A closing rank is one part of the picture. Consider the course, location, costs and campus life. Use placement and ranking histories as context while you build your list.</p><Link className="action-primary" href="/josaa">Build my shortlist</Link></div></section>
+      <section className="home-section cp-container faq-section"><div><span className="eyebrow">A few things to know</span><h2>Good questions.<br />Clear answers.</h2><p>For the final word on counselling, use the <a href="https://josaa.nic.in" target="_blank" rel="noreferrer">official JoSAA</a> and <a href="https://csab.nic.in" target="_blank" rel="noreferrer">CSAB</a> portals.</p></div><div>{faqs.map(([q,a])=><details key={q}><summary>{q}<span aria-hidden="true">+</span></summary><p>{a}</p></details>)}</div></section>
     </div>
   );
 }
