@@ -1,15 +1,14 @@
 "use client";
 
-import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import Image from "next/image";
-import dynamic from "next/dynamic";
-import { requestPrediction } from "@/lib/api-client";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { INDIAN_STATES, CATEGORIES, GENDERS, COLLEGE_TYPE_FILTERS, COURSE_DURATIONS, DEGREE_FILTERS, BRANCH_CATEGORIES, PROBABILITY_LEVELS, JOSAA_QUOTAS } from "@/lib/constants";
 import { classifyBranch } from "@/lib/branch-mapper";
 import { getInstituteState, NEARBY_STATES } from "@/lib/institute-state";
 import { getInstituteSubtype } from "@/lib/institute-subtype";
+import { generateAuthToken, getAESKey, decryptData } from "@/lib/auth";
 import type { ProbabilityLevel } from "@/lib/constants";
-import { NIRF_DATA } from "@/lib/nirf-data";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import nirfDataRaw from "@/data/nirf_data.json";
 
 
 // SVG Icons for modern visual style (replacing emojis)
@@ -169,10 +168,39 @@ interface PredictionResult {
   round: number;
 }
 
+interface NirfRanking {
+  year: number;
+  rank: number | string;
+  score: number | null;
+  pdf_url: string;
+}
+
+interface NirfPlacement {
+  program_duration: number;
+  ranking_year: number;
+  placement_year: string;
+  total_graduated: number;
+  placed_students: number;
+  median_salary_num: number;
+  median_salary: string;
+}
+
+interface NirfInstituteData {
+  institute_code: number;
+  predictor_name: string;
+  nirf_name: string;
+  city: string;
+  state: string;
+  rankings: NirfRanking[];
+  placements: NirfPlacement[];
+}
+
+const NIRF_DATA = nirfDataRaw as Record<string, NirfInstituteData>;
+
 const getLatestNirfRank = (instituteCode: number): number => {
   const info = NIRF_DATA[instituteCode];
   if (info && info.rankings && info.rankings.length > 0) {
-    return parseInt(String(info.rankings[info.rankings.length - 1].rank), 10) || 999999;
+    return Number(info.rankings[info.rankings.length - 1].rank);
   }
   return 999999;
 };
@@ -196,8 +224,265 @@ const getLatestPlacementPercentage = (instituteCode: number): number => {
   return 0;
 };
 
-const RankChart = dynamic(() => import("./RankChart"), { loading: () => <p role="status">Loading chart…</p> });
-const NirfDetails = dynamic(() => import("./NirfDetails"), { loading: () => <p role="status">Loading institute details…</p> });
+const NirfDetails = ({ instituteCode, isMobile }: { instituteCode: number; isMobile?: boolean }) => {
+  const info = NIRF_DATA[instituteCode];
+  
+  // Filter placements for B.Tech (4 years) and Integrated Dual (5 years)
+  const relevantPlacements = info?.placements ? info.placements.filter(p => p.program_duration === 4 || p.program_duration === 5) : [];
+  const displayPlacements = relevantPlacements.length > 0 ? relevantPlacements : (info?.placements || []);
+  const hasPlacements = displayPlacements.length > 0;
+
+  const [activeTab, setActiveTab] = useState<"rankings" | "placements">(
+    hasPlacements ? "placements" : "rankings"
+  );
+
+  useEffect(() => {
+    if (info) {
+      const hasPlac = (info.placements || []).some(p => p.program_duration === 4 || p.program_duration === 5) || (info.placements || []).length > 0;
+      setActiveTab(hasPlac ? "placements" : "rankings");
+    }
+  }, [instituteCode, info]);
+
+  if (!info) return null;
+
+  // Group placements by duration so we can show tabs or grouped cards
+  const placementsByDuration = displayPlacements.reduce((acc, curr) => {
+    const durKey = curr.program_duration === 4 ? "UG 4-Year (B.Tech)" : curr.program_duration === 5 ? "UG 5-Year (Integrated/Dual)" : `UG ${curr.program_duration}-Year`;
+    if (!acc[durKey]) acc[durKey] = [];
+    acc[durKey].push(curr);
+    return acc;
+  }, {} as Record<string, typeof displayPlacements>);
+
+  const chartData = displayPlacements.reduce((acc, curr) => {
+    const existing = acc.find(item => item.year === curr.placement_year);
+    const salaryLPA = curr.median_salary_num / 100000;
+    if (existing) {
+      if (salaryLPA > existing.salary) {
+        existing.salary = salaryLPA;
+        existing.display = curr.median_salary;
+      }
+    } else {
+      acc.push({
+        year: curr.placement_year,
+        salary: salaryLPA,
+        display: curr.median_salary,
+        label: `${curr.placement_year}`
+      });
+    }
+    return acc;
+  }, [] as Array<{ year: string; salary: number; display: string; label: string }>).sort((a, b) => a.year.localeCompare(b.year));
+
+  // Calculate salary growth if we have at least 2 data points
+  const latestSalary = chartData[chartData.length - 1];
+  const oldestSalary = chartData[0];
+  const showGrowth = chartData.length >= 2 && latestSalary && oldestSalary && oldestSalary.salary > 0;
+  const growthPercent = showGrowth ? (((latestSalary.salary - oldestSalary.salary) / oldestSalary.salary) * 100).toFixed(0) : "0";
+
+  return (
+    <div style={{
+      marginTop: "16px",
+      marginBottom: "20px",
+      padding: isMobile ? "12px" : "20px",
+      background: "#ffffff",
+      border: "1px solid var(--color-border)",
+      borderRadius: "12px",
+      boxShadow: "0 4px 12px rgba(0, 0, 0, 0.02)"
+    }} className="animate-fade-in">
+      {/* Header */}
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--color-border)", paddingBottom: "12px", marginBottom: "16px", gap: "10px" }}>
+        <h4 style={{ fontSize: isMobile ? "0.875rem" : "1rem", fontWeight: 800, color: "var(--color-primary)", margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5"></path></svg>
+          NIRF Verified Rankings & Placements
+        </h4>
+        <span style={{ fontSize: "0.75rem", color: "var(--color-muted-foreground)", fontWeight: 500 }}>
+          {info.city}, {info.state}
+        </span>
+      </div>
+
+      {/* Tabs Selector */}
+      <div style={{ display: "flex", borderBottom: "1px solid #e2e8f0", marginBottom: "16px" }}>
+        <button
+          onClick={() => setActiveTab("rankings")}
+          style={{
+            padding: "8px 16px",
+            background: "none",
+            border: "none",
+            borderBottom: activeTab === "rankings" ? "2px solid var(--color-primary)" : "none",
+            color: activeTab === "rankings" ? "var(--color-primary)" : "var(--color-muted-foreground)",
+            fontWeight: 700,
+            fontSize: "0.8125rem",
+            cursor: "pointer",
+            transition: "all 0.2s ease"
+          }}
+        >
+          Rankings History
+        </button>
+        {hasPlacements && (
+          <button
+            onClick={() => setActiveTab("placements")}
+            style={{
+              padding: "8px 16px",
+              background: "none",
+              border: "none",
+              borderBottom: activeTab === "placements" ? "2px solid var(--color-primary)" : "none",
+              color: activeTab === "placements" ? "var(--color-primary)" : "var(--color-muted-foreground)",
+              fontWeight: 700,
+              fontSize: "0.8125rem",
+              cursor: "pointer",
+              transition: "all 0.2s ease"
+            }}
+          >
+            Placements & Salaries
+          </button>
+        )}
+      </div>
+
+      {activeTab === "rankings" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }} className="animate-fade-in">
+          <div style={{ fontSize: "0.8125rem", color: "var(--color-muted-foreground)", fontWeight: 500 }}>
+            Historical overall NIRF rankings of the college. Click any card to inspect the official submitted PDF reports.
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: "12px" }}>
+            {info.rankings.map((r) => (
+              <a
+                key={r.year}
+                href={r.pdf_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="View Official NIRF Submission PDF"
+                style={{
+                  padding: "16px 12px",
+                  background: "#f8f9fa",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "8px",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  textDecoration: "none",
+                  transition: "all 0.2s ease",
+                  cursor: "pointer",
+                }}
+                className="cp-card-hover"
+              >
+                <span style={{ fontSize: "0.75rem", color: "var(--color-muted-foreground)", fontWeight: 600 }}>{r.year} Report</span>
+                <span style={{ fontSize: "1.25rem", fontWeight: 800, color: "var(--color-foreground)", marginTop: "6px" }}>Rank #{r.rank}</span>
+                <span style={{ fontSize: "0.6875rem", color: "var(--color-primary)", marginTop: "8px", display: "flex", alignItems: "center", gap: "4px" }}>
+                  Verify PDF ↗
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {activeTab === "placements" && hasPlacements && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }} className="animate-fade-in">
+          {/* Chart & Highlights */}
+          <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", gap: "20px", alignItems: "stretch" }}>
+            {/* Highlights cards */}
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "12px" }}>
+              <div style={{ padding: "14px", background: "rgba(26, 115, 232, 0.03)", border: "1px solid rgba(26, 115, 232, 0.08)", borderRadius: "8px" }}>
+                <span style={{ fontSize: "0.6875rem", color: "var(--color-muted-foreground)", fontWeight: 600, textTransform: "uppercase" }}>Latest Median Salary</span>
+                <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-foreground)", marginTop: "4px" }}>
+                  ₹{latestSalary?.display.replace("Lakhs", "LPA")}
+                </div>
+                <span style={{ fontSize: "0.6875rem", color: "var(--color-muted-foreground)", display: "block", marginTop: "2px" }}>
+                  Batch: {latestSalary?.year}
+                </span>
+              </div>
+              <div style={{ padding: "14px", background: "rgba(16, 185, 129, 0.03)", border: "1px solid rgba(16, 185, 129, 0.08)", borderRadius: "8px" }}>
+                <span style={{ fontSize: "0.6875rem", color: "var(--color-muted-foreground)", fontWeight: 600, textTransform: "uppercase" }}>Salary Growth</span>
+                <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--color-foreground)", marginTop: "4px" }}>
+                  ₹{oldestSalary?.display.replace("Lakhs", "LPA")} → ₹{latestSalary?.display.replace("Lakhs", "LPA")}
+                </div>
+                {showGrowth && (
+                  <span style={{ fontSize: "0.6875rem", color: "var(--color-high)", display: "block", marginTop: "2px", fontWeight: 600 }}>
+                    ({growthPercent}% growth over {chartData.length - 1} years)
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Chart */}
+            {chartData.length > 0 && (
+              <div style={{ flex: 1.8, minWidth: 0, padding: "16px", border: "1px solid var(--color-border)", borderRadius: "8px", background: "#f8f9fa" }}>
+                <h5 style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-secondary-foreground)", marginBottom: "8px", textAlign: "center" }}>
+                  Median Salary Trend (LPA)
+                </h5>
+                <div style={{ width: "100%", height: "140px" }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 5, right: 10, left: -25, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="year" style={{ fontSize: "0.6875rem", fontWeight: 600 }} />
+                      <YAxis type="number" style={{ fontSize: "0.6875rem" }} unit="L" />
+                      <Tooltip formatter={(value) => [`₹${Number(value).toFixed(1)} Lakhs`, "Median Salary"]} labelStyle={{ fontSize: "0.75rem", fontWeight: 700 }} contentStyle={{ fontSize: "0.75rem", borderRadius: "6px" }} />
+                      <Bar dataKey="salary" fill="var(--color-primary)" radius={[4, 4, 0, 0]} barSize={28} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Table */}
+          <div>
+            <h5 style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-muted-foreground)", marginBottom: "8px" }}>
+              Cohort Placement History
+            </h5>
+            <div style={{ overflowX: "auto", border: "1px solid var(--color-border)", borderRadius: "8px" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.75rem", minWidth: "500px" }}>
+                <thead>
+                  <tr style={{ background: "rgba(26, 115, 232, 0.03)", borderBottom: "1px solid var(--color-border)", textAlign: "left" }}>
+                    <th style={{ padding: "10px 12px", fontWeight: 700 }}>Program</th>
+                    <th style={{ padding: "10px 12px", fontWeight: 700 }}>Batch</th>
+                    <th style={{ padding: "10px 12px", fontWeight: 700, textAlign: "center" }}>Graduated</th>
+                    <th style={{ padding: "10px 12px", fontWeight: 700, textAlign: "center" }}>Placed</th>
+                    <th style={{ padding: "10px 12px", fontWeight: 700, textAlign: "center" }}>Placement Rate</th>
+                    <th style={{ padding: "10px 12px", fontWeight: 700, textAlign: "right" }}>Median Package</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(placementsByDuration).map(([durationLabel, records]) => (
+                    records.map((r, rIdx) => {
+                      const rate = r.total_graduated > 0 ? (r.placed_students / r.total_graduated * 100).toFixed(1) : "0.0";
+                      return (
+                        <tr key={`${durationLabel}-${rIdx}`} style={{ borderBottom: "1px solid #f1f3f4", transition: "background 0.2s" }} className="cp-table-row">
+                          <td style={{ padding: "10px 12px", fontWeight: rIdx === 0 ? 600 : 400 }}>
+                            {rIdx === 0 ? durationLabel : ""}
+                          </td>
+                          <td style={{ padding: "10px 12px", color: "var(--color-foreground)" }}>{r.placement_year}</td>
+                          <td style={{ padding: "10px 12px", textAlign: "center", color: "var(--color-secondary-foreground)" }}>{r.total_graduated}</td>
+                          <td style={{ padding: "10px 12px", textAlign: "center", color: "var(--color-secondary-foreground)" }}>{r.placed_students}</td>
+                          <td style={{ padding: "10px 12px", textAlign: "center" }}>
+                            <span style={{
+                              padding: "2px 6px",
+                              borderRadius: "4px",
+                              backgroundColor: Number(rate) >= 80 ? "rgba(19, 115, 51, 0.08)" : Number(rate) >= 60 ? "rgba(176, 96, 0, 0.08)" : "rgba(197, 34, 31, 0.08)",
+                              color: Number(rate) >= 80 ? "var(--color-high)" : Number(rate) >= 60 ? "var(--color-medium)" : "var(--color-low)",
+                              fontWeight: 700
+                            }}>
+                              {rate}%
+                            </span>
+                          </td>
+                          <td style={{ padding: "10px 12px", textAlign: "right", fontWeight: 700, color: "var(--color-foreground)" }}>
+                            ₹{r.median_salary.replace("Lakhs", "LPA").trim()}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+
 
 
 interface Filters {
@@ -238,9 +523,6 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
   // UI state
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [predictionError, setPredictionError] = useState("");
-  const requestPending = useRef(false);
-  const [storageReady, setStorageReady] = useState(false);
   const [results, setResults] = useState<PredictionResult[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -255,40 +537,34 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
     try {
       const storedFavs = localStorage.getItem(`cp_favs_${type}`);
       if (storedFavs) {
-        const parsed = JSON.parse(storedFavs);
-        if (Array.isArray(parsed)) setFavorites(parsed.filter(f => f && typeof f.instituteCode === "number" && typeof f.programName === "string"));
+        setFavorites(JSON.parse(storedFavs));
       }
       const storedNotes = localStorage.getItem(`cp_favs_notes_${type}`);
       if (storedNotes) {
-        const parsed = JSON.parse(storedNotes);
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) setFavoritesNotes(parsed);
+        setFavoritesNotes(JSON.parse(storedNotes));
       }
-    } catch {
-      // Keep defaults when saved data is unavailable.
-    } finally {
-      setStorageReady(true);
+    } catch (err) {
+      // localStorage unavailable or corrupted - use defaults
     }
   }, [type]);
 
   // Persist favorites to localStorage whenever they change
   useEffect(() => {
-    if (!storageReady) return;
     try {
       localStorage.setItem(`cp_favs_${type}`, JSON.stringify(favorites));
-    } catch {
+    } catch (err) {
       // localStorage write failed - preferences will not persist
     }
-  }, [favorites, type, storageReady]);
+  }, [favorites, type]);
 
   // Persist remarks to localStorage whenever they change
   useEffect(() => {
-    if (!storageReady) return;
     try {
       localStorage.setItem(`cp_favs_notes_${type}`, JSON.stringify(favoritesNotes));
-    } catch {
+    } catch (err) {
       // localStorage write failed - remarks will not persist
     }
-  }, [favoritesNotes, type, storageReady]);
+  }, [favoritesNotes, type]);
 
   // Group favorites by college for Grouped by College view mode
   const groupedFavorites = useMemo(() => {
@@ -492,14 +768,11 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
   const [branchSearch, setBranchSearch] = useState("");
   const [stateSearch, setStateSearch] = useState("");
 
-  const canProceedStep1 = /^[a-zA-Z\s.'-]{1,100}$/.test(name.trim()) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && email.trim().length <= 254 && homeState && category && gender;
-  const validRank = (value: string) => Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 999999;
-  const canProceedStep2 = Boolean(canProceedStep1) && validRank(crlRank) && (type !== "josaa" || category === "OPEN" || !categoryRank || validRank(categoryRank));
+  const canProceedStep1 = name && email && homeState && category && gender;
+  const canProceedStep2 = crlRank && Number(crlRank) > 0;
 
   const handleSubmit = useCallback(async () => {
-    if (!canProceedStep2 || requestPending.current) return;
-    requestPending.current = true;
-    setPredictionError("");
+    if (!canProceedStep2) return;
     setLoading(true);
     setShowResults(false);
 
@@ -509,21 +782,64 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
         category,
         gender,
         homeState,
-        name: name.trim(),
-        email: email.trim(),
+        name,
+        email,
       };
       if (type === "josaa" && categoryRank && category !== "OPEN") {
         payload.categoryRank = Number(categoryRank);
       }
 
-      const finalResults = await requestPrediction<PredictionResult>(type, payload);
-      setResults(finalResults);
-      setExpandedColleges([]);
-      setShowResults(true);
-    } catch (error) {
-      setPredictionError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      let token = "";
+      try {
+        token = await generateAuthToken();
+      } catch (tokenErr) {
+        // Token generation failed - request will proceed unauthenticated
+      }
+
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://college-predictor-api.creatifying.workers.dev";
+      const res = await fetch(`${apiBase}/api/predict/${type}`, {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": token ? `Bearer ${token}` : ""
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await res.json()) as {
+        encrypted?: string;
+        iv?: string;
+        window?: string;
+        results?: PredictionResult[];
+      };
+
+      let finalResults: PredictionResult[] = [];
+      if (data.encrypted && data.iv && data.window) {
+        try {
+          const aesKey = await getAESKey(data.window);
+          const decryptedJson = await decryptData(data.encrypted, data.iv, aesKey);
+          const parsed = JSON.parse(decryptedJson);
+          if (parsed.results) {
+            finalResults = parsed.results;
+          }
+        } catch (decryptErr) {
+          // Decryption failed - response may have expired or been tampered with
+        }
+      } else if (data.results) {
+        // Fallback for plain response (backward compatibility / local dev)
+        finalResults = data.results;
+      }
+
+      if (finalResults && finalResults.length > 0) {
+        setResults(finalResults);
+        // Expand all colleges by default
+        const uniqueCodes = Array.from(new Set(finalResults.map((r) => r.instituteCode)));
+        setExpandedColleges(uniqueCodes);
+        setShowResults(true);
+      }
+    } catch (err) {
+      // Network or parsing error - no results will be shown
     } finally {
-      requestPending.current = false;
       setLoading(false);
     }
   }, [crlRank, categoryRank, category, gender, homeState, type, canProceedStep2, name, email]);
@@ -1103,12 +1419,11 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
 
       {/* Screen-only content container */}
       <div className="cp-screen-only relative cp-container cp-py-page">
-        <div className="predictor-intro">
-          <Image src={`/images/${type === "josaa" ? "josaa-campus" : "csab-campus"}.webp`} alt="Illustrative engineering campus" width={112} height={112} />
-          <div><span className="eyebrow">Your next chapter starts here</span><h1>{title}</h1><p>{subtitle}</p></div>
+        {/* Header */}
+        <div className="cp-text-center cp-mb-lg">
+          <h1 className="cp-section-title cp-mb-xs" style={{ fontSize: "2.5rem", color: "var(--color-primary)", background: "none", WebkitTextFillColor: "initial" }}>{title}</h1>
+          <p className="cp-subtitle">{subtitle}</p>
         </div>
-        {!showResults && <div className="cp-container-narrow"><p className="predictor-hint">Use historical cutoffs to explore your options. Your details and ranks are sent to the prediction service and recorded with your request. Saved choices stay in this browser. Chance bands are guidance, not admission guarantees.</p></div>}
-        {predictionError && <div role="alert" className="prediction-error"><strong>We couldn’t load your matches</strong><p>{predictionError}</p></div>}
 
         {/* Form Wizard */}
         {!showResults && (
@@ -1143,8 +1458,6 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
                     <label className="cp-label" htmlFor="name">Name *</label>
                     <input
                       id="name"
-                      autoComplete="name"
-                      maxLength={100}
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -1157,8 +1470,6 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
                     <label className="cp-label" htmlFor="email">Email Address *</label>
                     <input
                       id="email"
-                      autoComplete="email"
-                      maxLength={254}
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -1193,7 +1504,6 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
                         key={cat}
                         type="button"
                         onClick={() => setCategory(cat)}
-                        aria-pressed={category === cat}
                         className={`cp-segmented-item ${
                           category === cat ? "cp-segmented-item-active" : ""
                         }`}
@@ -1213,7 +1523,6 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
                         key={g}
                         type="button"
                         onClick={() => setGender(g)}
-                        aria-pressed={gender === g}
                         className={`cp-segmented-item ${
                           gender === g ? "cp-segmented-item-active" : ""
                         }`}
@@ -1286,8 +1595,6 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
                       id="categoryRank"
                       type="number"
                       min="1"
-                      max="999999"
-                      step="1"
                       value={categoryRank}
                       onChange={(e) => setCategoryRank(e.target.value)}
                       placeholder={`Enter your ${category} category rank`}
@@ -1315,7 +1622,7 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
                       Analyzing Cutoffs...
                     </span>
                   ) : (
-                    <>Find My College Matches</>
+                    <>Predict Admission Chances</>
                   )}
                 </button>
               </div>
@@ -1430,7 +1737,7 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
             </div>
 
             {/* Probability summary */}
-            <div className="cp-grid cp-grid-3 cp-mb-md probability-summary">
+            <div className="cp-grid cp-grid-3 cp-mb-md">
               {PROBABILITY_LEVELS.map((p) => {
                 const isActive = filters.probability.includes(p.value as ProbabilityLevel);
                 return (
@@ -1685,7 +1992,25 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
                                         Closing Rank Cutoffs Comparison (Lower is harder to get in)
                                       </h4>
                                       <div style={{ width: "100%", height: Math.max(160, college.programs.length * 40) }}>
-                                        <RankChart programs={college.programs} mobile={false} />
+                                        <ResponsiveContainer width="100%" height="100%">
+                                          <BarChart
+                                            data={college.programs.map((p) => ({
+                                              name: p.programName.length > 40 ? p.programName.substring(0, 38) + "..." : p.programName,
+                                              "Closing Rank": p.closingRank,
+                                            }))}
+                                            layout="vertical"
+                                            margin={{ top: 10, right: 30, left: 20, bottom: 10 }}
+                                          >
+                                            <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
+                                            <XAxis type="number" style={{ fontSize: "0.75rem" }} />
+                                            <YAxis dataKey="name" type="category" width={180} style={{ fontSize: "0.6875rem" }} />
+                                            <Tooltip
+                                              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                              formatter={(value: any) => [Number(value).toLocaleString(), "Closing Rank"]}
+                                            />
+                                            <Bar dataKey="Closing Rank" fill="var(--color-primary)" radius={[0, 4, 4, 0]} barSize={16} />
+                                          </BarChart>
+                                        </ResponsiveContainer>
                                       </div>
                                     </div>
                                   )}
@@ -1959,7 +2284,25 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
                                   {/* Mobile Recharts Chart */}
                                   {isChartExpanded && (
                                     <div style={{ width: "100%", height: Math.max(140, college.programs.length * 35), marginBottom: "16px", padding: "8px", background: "#f8f9fa", borderRadius: "8px" }}>
-                                      <RankChart programs={college.programs} mobile={true} />
+                                      <ResponsiveContainer width="100%" height="100%">
+                                        <BarChart
+                                          data={college.programs.map((p) => ({
+                                            name: p.programName.length > 20 ? p.programName.substring(0, 18) + "..." : p.programName,
+                                            "Closing Rank": p.closingRank,
+                                          }))}
+                                          layout="vertical"
+                                          margin={{ top: 5, right: 10, left: -10, bottom: 5 }}
+                                        >
+                                          <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
+                                          <XAxis type="number" style={{ fontSize: "0.5625rem" }} />
+                                          <YAxis dataKey="name" type="category" width={80} style={{ fontSize: "0.5625rem" }} />
+                                          <Tooltip
+                                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                            formatter={(value: any) => [Number(value).toLocaleString(), "Closing Rank"]}
+                                          />
+                                          <Bar dataKey="Closing Rank" fill="var(--color-primary)" radius={[0, 3, 3, 0]} barSize={10} />
+                                        </BarChart>
+                                      </ResponsiveContainer>
                                     </div>
                                   )}
 
@@ -2529,7 +2872,7 @@ export default function PredictorPage({ type, title, subtitle }: PredictorPagePr
           <div style={{ height: "4px", background: "linear-gradient(90deg, #1a73e8, #5856d6, #34a853)", borderRadius: "4px", marginBottom: "20px" }} />
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", alignItems: "center" }}>
-              <span style={{ fontSize: "22px", fontWeight: 800, color: "#087d75" }}>College Predictor</span>
+              <img src="/logo.png" alt="Logo" style={{ height: "38px", width: "auto" }} />
             </div>
             <div style={{ textAlign: "right" }}>
               <div style={{ fontSize: "10px", color: "#5f6368", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "2px" }}>

@@ -42,7 +42,3 @@ creds.txt
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# Local Worker state
-.wrangler/
-!/.env.example

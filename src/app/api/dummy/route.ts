@@ -1,5 +1,7 @@
-export const dynamic = "force-static";
+import { NextResponse } from "next/server";
+
+export const runtime = "edge";
 
 export async function GET() {
-  return Response.json({ ok: true });
+  return NextResponse.json({ ok: true });
 }
